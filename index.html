@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="hi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Awaaz Do</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1a1030">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#1a1030;--fg:#fff4e0;--accent:#ffcc33}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none}
+canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;padding:10px 14px;display:flex;justify-content:space-between;font-weight:700;pointer-events:none}
+#meter{position:fixed;left:14px;right:14px;bottom:calc(16px + env(safe-area-inset-bottom,0px));height:14px;border-radius:7px;background:rgba(255,255,255,.15);overflow:hidden}
+#bar{height:100%;width:0;background:var(--accent)}
+#ov{position:fixed;inset:0;background:rgba(15,8,30,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
+#ov h1{font-size:44px;margin:0 0 6px;color:var(--accent)}
+#ov p{max-width:340px;line-height:1.5}
+#ov button{margin:8px;padding:14px 28px;font-size:17px;font-weight:700;border:0;border-radius:12px;background:var(--accent);color:#2a1a00}
+#ov button.alt{background:transparent;color:var(--fg);border:2px solid var(--fg)}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud"><span id="dist">0 m</span><span id="best">Best: 0 m</span></div>
+<div id="meter"><div id="bar"></div></div>
+<div id="ov"><h1>AWAAZ DO 🎤</h1>
+<p id="msg">Bolo to bhaagega, chup raho to ruk jayega. <b>Zor se chillao ya Kood! bolo</b> to kudega.<br>Peeche se Gussa Uncle aa raha hai, ruk gaye to pakde jaoge!</p>
+<div><button id="mic">🎤 Mic se khelo</button><button id="tch" class="alt">Bina mic ke</button></div>
+<p style="font-size:13px;opacity:.7">Bina mic: left side dabaye rakho = daudo, right side tap = kudo (PC: D / Space)</p></div>
+<script>
+const cv=document.getElementById('c'),g=cv.getContext('2d');let W,H;
+function rs(){W=cv.width=innerWidth;H=cv.height=innerHeight}rs();addEventListener('resize',rs);
+let mode='touch',an=null,buf=null,lvl=0,prev=0,running=false,last=0;
+let px,py,vy,cx,obs,t,best=0,run=false,keys={},mouth=0;
+const bar=document.getElementById('bar');
+async function useMic(){try{const s=await navigator.mediaDevices.getUserMedia({audio:true});const ac=new (window.AudioContext||window.webkitAudioContext)();const src=ac.createMediaStreamSource(s);an=ac.createAnalyser();an.fftSize=512;src.connect(an);buf=new Uint8Array(an.fftSize);mode='mic';start()}catch(e){document.getElementById('msg').innerHTML='Mic nahi mila ya permission band hai. "Bina mic ke" try karo.'}}
+function start(){px=0;py=0;vy=0;cx=-350;obs=[];t=0;lvl=0;prev=0;genTo(1500);running=true;document.getElementById('ov').style.display='none';last=performance.now();requestAnimationFrame(loop)}
+let nextX=600;function genTo(x){while(nextX<x){obs.push({x:nextX,w:30+Math.random()*25,h:40+Math.random()*40});nextX+=380+Math.random()*350}}
+function over(){running=false;const d=Math.floor(px/20);if(d>best){best=d;document.getElementById('best').textContent='Best: '+best+' m'}
+document.getElementById('msg').innerHTML='Uncle ne pakad liya 😅<br>Aap '+d+' meter bhaage!<br>Dosto ko challenge karo: kaun zyada door jata hai?';document.getElementById('ov').style.display='flex';document.getElementById('mic').textContent='Dobara (mic)'}
+function jump(){if(py===0){vy=720}}
+function loop(n){if(!running)return;const dt=Math.min(.05,(n-last)/1000);last=n;t+=dt;
+if(mode==='mic'){an.getByteTimeDomainData(buf);let s=0;for(const v of buf){const d=(v-128)/128;s+=d*d}const rms=Math.sqrt(s/buf.length);const l=Math.min(1,rms*6);
+lvl=Math.max(l,lvl-dt*1.5);if(l>.6&&prev<.4)jump();prev=l;run=lvl>.12}
+else{run=keys.d||keys.ArrowRight||touchRun}
+const sp=mode==='mic'?340*Math.min(1,lvl*2.5):(run?300:0);
+px+=sp*dt;vy-=2000*dt;py=Math.max(0,py+vy*dt);if(py===0&&vy<0)vy=0;
+cx+=(120+t*4)*dt;genTo(px+W*2);
+for(const o of obs){if(px+14>o.x&&px-14<o.x+o.w&&py<o.h)over()}
+if(cx>=px-22)over();
+mouth=mode==='mic'?lvl:(run?.6:0);bar.style.width=(mode==='mic'?lvl*100:(run?100:0))+'%';
+document.getElementById('dist').textContent=Math.floor(px/20)+' m';draw();if(running)requestAnimationFrame(loop)}
+function draw(){const gy=H*.72,sx=W*.3,off=px-sx;g.fillStyle='#1a1030';g.fillRect(0,0,W,H);
+g.fillStyle='#2a1a50';for(let i=0;i<8;i++){const x=((i*260-off*.3)%(W+260)+W+260)%(W+260)-130;g.fillRect(x,gy-120-(i%3)*40,90,120+(i%3)*40)}
+g.fillStyle='#3b2a6e';g.fillRect(0,gy,W,H-gy);
+g.fillStyle='#ff5a5f';for(const o of obs){const x=o.x-off;if(x>-80&&x<W+80)g.fillRect(x,gy-o.h,o.w,o.h)}
+const ux=cx-off;g.fillStyle='#e63946';g.beginPath();g.arc(ux,gy-26,26,0,7);g.fill();g.fillStyle='#fff';g.fillRect(ux-12,gy-34,8,8);g.fillRect(ux+4,gy-34,8,8);g.fillStyle='#000';g.fillRect(ux-10,gy-32,4,4);g.fillRect(ux+6,gy-32,4,4);g.fillRect(ux-10,gy-16,20,4);
+g.fillStyle='#fff';g.font='bold 12px system-ui';g.textAlign='center';g.fillText('Gussa Uncle',ux,gy-60);
+const y=gy-16-py;g.fillStyle='#ffcc33';g.beginPath();g.arc(sx,y,16,0,7);g.fill();g.fillStyle='#000';g.fillRect(sx+2,y-8,4,4);g.fillRect(sx+8,y-8,4,4);
+g.beginPath();g.ellipse(sx+6,y+6,5,2+mouth*7,0,0,7);g.fill()}
+let touchRun=false;
+cv.addEventListener('pointerdown',e=>{if(mode!=='touch')return;if(e.clientX<innerWidth/2)touchRun=true;else jump()});
+addEventListener('pointerup',()=>touchRun=false);
+addEventListener('keydown',e=>{keys[e.key]=true;if(mode==='touch'&&(e.key===' '||e.key==='ArrowUp'))jump()});
+addEventListener('keyup',e=>keys[e.key]=false);
+document.getElementById('mic').onclick=useMic;
+document.getElementById('tch').onclick=()=>{mode='touch';start()};
+if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+</script></body></html>
